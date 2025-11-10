@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+
+void main() => runApp(const FlashcardApp());
+
+class Flashcard {
+  final String question;
+  final String answer;
+  bool learned;
+
+  Flashcard({
+    required this.question,
+    required this.answer,
+    this.learned = false,
+  });
+}
+
+class FlashcardApp extends StatefulWidget {
+  const FlashcardApp({super.key});
+
+  @override
+  State<FlashcardApp> createState() => _FlashcardAppState();
+}
+
+class _FlashcardAppState extends State<FlashcardApp> {
+  final GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>();
+
+  List<Flashcard> _cards = [
+    Flashcard(question: "What is Flutter?", answer: "A UI toolkit by Google."),
+    Flashcard(question: "What is Dart?", answer: "The language used by Flutter."),
+    Flashcard(question: "What widget is immutable?", answer: "StatelessWidget."),
+  ];
+
+  int get _learnedCount => _cards.where((c) => c.learned).length;
+
+  Future<void> _refreshCards() async {
+    await Future.delayed(const Duration(seconds: 1));
+    setState(() {
+      _cards.shuffle();
+      for (var card in _cards) {
+        card.learned = false;
+      }
+    });
+  }
+
+  void _addNewCard() {
+    final newCard = Flashcard(
+      question: "New Question ${_cards.length + 1}?",
+      answer: "This is the answer.",
+    );
+    _cards.insert(0, newCard);
+    _listKey.currentState?.insertItem(0);
+  }
+
+  void _removeCard(int index) {
+    final removedCard = _cards[index];
+    _cards.removeAt(index);
+    _listKey.currentState?.removeItem(
+      index,
+      (context, animation) => _buildCard(removedCard, index, animation),
+    );
+  }
+
+  Widget _buildCard(Flashcard card, int index, Animation<double> animation) {
+    return SizeTransition(
+      sizeFactor: animation,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Dismissible(
+          key: ValueKey(card.question),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            color: Colors.green,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 20),
+            child: const Icon(Icons.check, color: Colors.white),
+          ),
+          onDismissed: (_) {
+            setState(() {
+              card.learned = true;
+            });
+          },
+          child: Card(
+            elevation: 3,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: ListTile(
+              title: Text(
+                card.question,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: card.learned
+                  ? const Text("Learned ✅", style: TextStyle(color: Colors.green))
+                  : null,
+              onTap: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => AlertDialog(
+                    title: Text(card.question),
+                    content: Text(card.answer),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text("Close"),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Flashcard Learning App',
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        floatingActionButton: FloatingActionButton(
+          onPressed: _addNewCard,
+          child: const Icon(Icons.add),
+        ),
+        body: RefreshIndicator(
+          onRefresh: _refreshCards,
+          child: CustomScrollView(
+            slivers: [
+              SliverAppBar(
+                pinned: true,
+                expandedHeight: 120,
+                backgroundColor: Colors.blueAccent,
+                flexibleSpace: FlexibleSpaceBar(
+                  title: Text("Learned: $_learnedCount / ${_cards.length}"),
+                  background: Container(
+                    color: Colors.blueAccent,
+                    child: const Center(
+                      child: Text(
+                        "Flashcard Learning App",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: AnimatedList(
+                  key: _listKey,
+                  initialItemCount: _cards.length,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemBuilder: (context, index, animation) =>
+                      _buildCard(_cards[index], index, animation),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
